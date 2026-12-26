@@ -2,7 +2,7 @@
   "name": "open-recent-files",
   "displayName": "Open Recent Files",
   "description": "Open a file from VS Code's recent files history with a filterable Quick Pick.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "ebith",
   "repository": {
     "type": "git",

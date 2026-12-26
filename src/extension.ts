@@ -1,5 +1,10 @@
 import * as vscode from 'vscode';
-import { extractRecentFiles, type RecentFile } from './recentFiles';
+import {
+  extractRecentFiles,
+  fileNameFromPath,
+  prioritizeFileNameMatches,
+  type RecentFile
+} from './recentFiles';
 
 // VS Code does not expose its recent-file history through the public API.
 const GET_RECENTLY_OPENED = '_workbench.getRecentlyOpened';
@@ -8,6 +13,7 @@ const ADD_TO_RECENTLY_OPENED = '_workbench.addToRecentlyOpened';
 interface RecentFileQuickPickItem extends vscode.QuickPickItem {
   resourceUri: vscode.Uri;
   recentFile: RecentFile;
+  fileName: string;
 }
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -43,7 +49,8 @@ async function pickRecentFile(files: RecentFile[]): Promise<RecentFile | undefin
     label: '',
     resourceUri: vscode.Uri.from(recentFile.uri),
     iconPath: vscode.ThemeIcon.File,
-    recentFile
+    recentFile,
+    fileName: fileNameFromPath(recentFile.uri.path)
   }));
 
   quickPick.title = 'Open Recent Files';
@@ -55,8 +62,16 @@ async function pickRecentFile(files: RecentFile[]): Promise<RecentFile | undefin
     quickPick.activeItems = [firstItem];
   }
 
+  quickPick.onDidChangeValue((value) => {
+    const ordered = prioritizeFileNameMatches(items, value);
+    if (!sameOrder(quickPick.items, ordered)) {
+      quickPick.items = ordered;
+    }
+  });
+
   // Implemented by VS Code's QuickPick but missing from the stable typings.
-  // Without it, typing re-sorts matches by label instead of recency.
+  // Keep the order below for equal matches; filename matches are promoted by
+  // reordering items in onDidChangeValue.
   (quickPick as typeof quickPick & { sortByLabel: boolean }).sortByLabel = false;
 
   try {
@@ -112,4 +127,8 @@ async function showNoRecentFilesMessage(): Promise<void> {
 
 function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function sameOrder<T>(left: readonly T[], right: readonly T[]): boolean {
+  return left.length === right.length && left.every((item, index) => item === right[index]);
 }
